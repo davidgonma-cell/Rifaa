@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Rifa 0001–1000</title>
+<meta name="claude:search" content="Aplicación de rifas que saca números aleatorios del 0001 al 1000, cada uno con color rosa, verde, naranja o azul. Se pulsa un botón y los números salidos quedan en una lista lateral. Sorteo, bombo, tómbola.">
+<style>
+:root{--bg:#f6f4ef;--panel:#fff;--ink:#1c1b22;--muted:#6b6875;--line:#e2ded4}
+@media (prefers-color-scheme:dark){:root{--bg:#17161c;--panel:#211f28;--ink:#f3f1f7;--muted:#a5a1b2;--line:#34313e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif}
+button{font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.45;cursor:default}
+.rosa{--c:#ff5fa2}.verde{--c:#3ecf6e}.naranja{--c:#ff9a2e}.azul{--c:#4aa3ff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1fr) clamp(96px,14vw,160px);height:100vh;height:100dvh;-webkit-text-size-adjust:100%}
+main{display:flex;flex-direction:column;align-items:center;padding:10px 16px 16px;gap:8px;min-height:0;background:var(--c,var(--bg));color:var(--ink)}
+main.rosa,main.verde,main.naranja,main.azul{color:#111}
+.top{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
+#full{border:2px solid currentColor;background:transparent;color:inherit;border-radius:8px;padding:4px 10px;font-size:.85rem}
+.boleto{flex:1;width:100%;min-height:0;container-type:size;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.num{font-size:min(26vw,56vh);font-size:min(38cqw,72cqh);font-weight:900;font-variant-numeric:tabular-nums;line-height:.95;letter-spacing:-.02em}
+.color{font-size:min(5vw,9vh);font-size:min(7cqw,12cqh);font-weight:800;text-transform:uppercase;letter-spacing:.2em}
+.pop{animation:pop .3s ease-out}
+@keyframes pop{from{transform:scale(.8)}to{transform:scale(1)}}
+#sacar{width:min(100%,520px);padding:clamp(10px,3vh,22px);font-size:clamp(1.1rem,3vw,1.8rem);font-weight:800;border:0;border-radius:999px;background:var(--ink);color:var(--bg)}
+main.rosa #sacar,main.verde #sacar,main.naranja #sacar,main.azul #sacar{background:#111;color:#fff}
+</style>
+<div class="app">
+<main id="fondo">
+  <div class="top"><span>🎟️ Rifa 0001–1000</span><button id="full">Pantalla completa</button></div>
+  <div class="boleto" id="boleto" aria-live="polite">
+    <div class="num" id="num">----</div>
+    <div class="color" id="color">Pulsa el botón</div>
+  </div>
+  <button id="sacar">SACAR NÚMERO</button>
+</main>
+<style>
+aside{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-left:1px solid var(--line);padding:8px 6px;gap:6px}
+h2{margin:0;font-size:.75rem}
+ol{list-style:none;margin:0;padding:0;flex:1;overflow:auto;min-height:0}
+li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 4px;padding:3px 6px;margin-bottom:3px;border-radius:5px;background:var(--c);color:#1c1b22;font-variant-numeric:tabular-nums}
+li b{font-size:.8rem}
+li span{font-size:.65rem;text-transform:capitalize}
+aside button{padding:5px 2px;border-radius:7px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:.7rem}
+dialog{border:0;border-radius:16px;background:var(--panel);color:var(--ink);max-width:300px;text-align:center}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog button{padding:10px 18px;margin:4px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink)}
+</style>
+<aside>
+  <h2>Han salido (<span id="total">0</span>)</h2>
+  <ol id="lista" reversed></ol>
+  <button id="copiar">Copiar lista</button>
+  <button id="reiniciar">Nueva rifa</button>
+</aside>
+</div>
+<dialog id="aviso">
+  <p>Este navegador no permite la pantalla completa aquí. Prueba a abrir la rifa en un ordenador o en Chrome de Android.</p>
+  <button id="vale">Vale</button>
+</dialog>
+<dialog id="dlg">
+  <p>¿Empezar una rifa nueva? Se borrarán todos los números que han salido.</p>
+  <button id="no">Cancelar</button>
+  <button id="si">Sí, borrar</button>
+</dialog>
+<script>
+const MAX = 1000, KEY = 'rifa-0001-1000';
+const COLORES = ['rosa','verde','naranja','azul'];
+const $ = id => document.getElementById(id);
+let salidos = [];
+try {
+  const g = JSON.parse(localStorage.getItem(KEY));
+  if (Array.isArray(g)) salidos = g;
+} catch (e) {}
+
+// Entero aleatorio de 0 a n-1, sin sesgo
+function azar(n) {
+  const a = new Uint32Array(1), lim = Math.floor(2**32 / n) * n;
+  do crypto.getRandomValues(a); while (a[0] >= lim);
+  return a[0] % n;
+}
+const fmt = n => String(n).padStart(4, '0');
+function guardar() {
+  try { localStorage.setItem(KEY, JSON.stringify(salidos)); } catch (e) {}
+}
+function fila(s) {
+  const li = document.createElement('li');
+  li.className = s.c;
+  const b = document.createElement('b'), t = document.createElement('span');
+  b.textContent = fmt(s.n);
+  t.textContent = s.c;
+  li.append(b, t);
+  return li;
+}
+function pintar(animar) {
+  const u = salidos[salidos.length - 1];
+  const bol = $('boleto');
+  $('fondo').className = u ? u.c : '';
+  bol.classList.remove('pop');
+  if (animar) { void bol.offsetWidth; bol.classList.add('pop'); }
+  $('num').textContent = u ? fmt(u.n) : '----';
+  $('color').textContent = u ? u.c : 'Pulsa el botón';
+  $('total').textContent = salidos.length;
+  const quedan = MAX * COLORES.length - salidos.length;
+  $('sacar').disabled = !quedan;
+}
+function lista() {
+  $('lista').replaceChildren(...salidos.slice().reverse().map(fila));
+}
+$('sacar').onclick = () => {
+  const usados = new Set(salidos.map(s => s.n + s.c));
+  const libres = [];
+  for (let n = 1; n <= MAX; n++)
+    for (const c of COLORES) if (!usados.has(n + c)) libres.push({ n, c });
+  if (!libres.length) return;
+  const s = libres[azar(libres.length)];
+  salidos.push(s);
+  guardar();
+  $('lista').prepend(fila(s));
+  $('lista').scrollTop = 0;
+  pintar(true);
+};
+$('copiar').onclick = async () => {
+  const b = $('copiar');
+  try {
+    await navigator.clipboard.writeText(salidos.map(s => fmt(s.n) + ' ' + s.c).join('\n'));
+    b.textContent = '¡Copiada!';
+  } catch (e) { b.textContent = 'No se pudo copiar'; }
+  setTimeout(() => b.textContent = 'Copiar lista', 1500);
+};
+// Pantalla completa: se activa con el botón y también al sacar número
+function completa() {
+  if (document.fullscreenElement || document.webkitFullscreenElement) return Promise.resolve();
+  const d = document.documentElement;
+  const pedir = d.requestFullscreen || d.webkitRequestFullscreen;
+  if (!pedir) return Promise.reject();
+  try { return Promise.resolve(pedir.call(d)); } catch (e) { return Promise.reject(e); }
+}
+$('full').onclick = () => {
+  if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  else completa().catch(() => $('aviso').showModal());
+};
+if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) $('full').hidden = true;
+const cambio = () => {
+  $('full').textContent = (document.fullscreenElement || document.webkitFullscreenElement) ? 'Salir' : 'Pantalla completa';
+};
+document.addEventListener('fullscreenchange', cambio);
+document.addEventListener('webkitfullscreenchange', cambio);
+$('sacar').addEventListener('click', () => completa().catch(() => {}));
+$('vale').onclick = () => $('aviso').close();
+$('reiniciar').onclick = () => $('dlg').showModal();
+$('no').onclick = () => $('dlg').close();
+$('si').onclick = () => { salidos = []; guardar(); lista(); pintar(); $('dlg').close(); };
+lista();
+pintar();
+</script>
+</body>
+</html>
